@@ -1,4 +1,5 @@
-# Strata 1.1.46
+# Strata 1.1.47
 
-- Stop Shortcut Guide refreshes from reloading Hyprland and reactivating closed laptop displays during shell restart
-- Refresh shortcut observers in place, preserving bindings and resetting held-key state safely
+- Fix startup input registration so early-detected keyboards and media controls reach Hyprland
+- Include a build-time regression check for startup ordering, hotplug and duplicate device announcements
+- After installing, log out and back in or reboot to load the patched compositor library

@@ -1,0 +1,90 @@
+--- a/include/aquamarine/backend/Session.hpp
++++ b/include/aquamarine/backend/Session.hpp
+@@ -182,6 +182,8 @@
+         ~CLibinputDevice();
+ 
+         void                                                                init();
++        void                                                                announce();
++        bool                                                                announced = false;
+ 
+         libinput_device*                                                    device;
+         Hyprutils::Memory::CWeakPointer<CLibinputDevice>                    self;
+--- a/src/backend/Session.cpp
++++ b/src/backend/Session.cpp
+@@ -406,7 +406,11 @@
+ }
+ 
+ void Aquamarine::CSession::onReady() {
+-    ;
++    // libseat activation can dispatch libinput while the backend is starting.
++    // Publish devices discovered then after the compositor is ready to receive
++    // them, including keyboards without any subsequent hotplug event.
++    for (const auto& device : libinputDevices)
++        device->announce();
+ }
+ 
+ void Aquamarine::CSession::dispatchUdevEvents() {
+@@ -960,39 +964,50 @@
+ 
+     if (libinput_device_has_capability(device, LIBINPUT_DEVICE_CAP_KEYBOARD)) {
+         keyboard = makeShared<CLibinputKeyboard>(self.lock());
+-        if (session->backend->ready)
+-            session->backend->events.newKeyboard.emit(SP<IKeyboard>(keyboard));
+     }
+ 
+     if (libinput_device_has_capability(device, LIBINPUT_DEVICE_CAP_POINTER)) {
+         mouse = makeShared<CLibinputMouse>(self.lock());
+-        if (session->backend->ready)
+-            session->backend->events.newPointer.emit(SP<IPointer>(mouse));
+     }
+ 
+     if (libinput_device_has_capability(device, LIBINPUT_DEVICE_CAP_TOUCH)) {
+         touch = makeShared<CLibinputTouch>(self.lock());
+-        if (session->backend->ready)
+-            session->backend->events.newTouch.emit(SP<ITouch>(touch));
+     }
+ 
+     if (libinput_device_has_capability(device, LIBINPUT_DEVICE_CAP_SWITCH)) {
+         switchy = makeShared<CLibinputSwitch>(self.lock());
+-        if (session->backend->ready)
+-            session->backend->events.newSwitch.emit(SP<ISwitch>(switchy));
+     }
+ 
+     if (libinput_device_has_capability(device, LIBINPUT_DEVICE_CAP_TABLET_TOOL)) {
+         tablet = makeShared<CLibinputTablet>(self.lock());
+-        if (session->backend->ready)
+-            session->backend->events.newTablet.emit(SP<ITablet>(tablet));
+     }
+ 
+     if (libinput_device_has_capability(device, LIBINPUT_DEVICE_CAP_TABLET_PAD)) {
+         tabletPad = makeShared<CLibinputTabletPad>(self.lock());
+-        if (session->backend->ready)
+-            session->backend->events.newTabletPad.emit(SP<ITabletPad>(tabletPad));
+-    }
++    }
++    announce();
++}
++
++void Aquamarine::CLibinputDevice::announce() {
++    if (announced || !session->backend->ready)
++        return;
++
++    // Mark first: a listener must not cause duplicate device notifications.
++    announced = true;
++    if (keyboard)
++        session->backend->events.newKeyboard.emit(SP<IKeyboard>(keyboard));
++    if (mouse)
++        session->backend->events.newPointer.emit(SP<IPointer>(mouse));
++    if (touch)
++        session->backend->events.newTouch.emit(SP<ITouch>(touch));
++    if (switchy)
++        session->backend->events.newSwitch.emit(SP<ISwitch>(switchy));
++    if (tablet)
++        session->backend->events.newTablet.emit(SP<ITablet>(tablet));
++    if (tabletPad)
++        session->backend->events.newTabletPad.emit(SP<ITabletPad>(tabletPad));
++    for (const auto& tool : tabletTools)
++        session->backend->events.newTabletTool.emit(SP<ITabletTool>(tool));
+ }
+ 
+ Aquamarine::CLibinputDevice::~CLibinputDevice() {

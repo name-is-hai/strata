@@ -47,7 +47,10 @@
   },
   "hyprland": {
     "spec": "hyprland-minimal.spec",
-    "inputs": []
+    "inputs": [
+      "packaging/aquamarine-0.15.1-publish-startup-inputs.patch",
+      "packaging/aquamarine-input-startup-test.py"
+    ]
   },
   "utilities": {
     "spec": "hyprland-utilities.spec",

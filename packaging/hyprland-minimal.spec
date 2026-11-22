@@ -1,6 +1,6 @@
 Name:           hyprland
 Version:        0.56.2
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        Dynamic tiling Wayland compositor
 
 License:        BSD-3-Clause
@@ -38,9 +38,13 @@ Source28:       https://github.com/hyprwm/hyprwire/archive/refs/tags/v%{hyprwire
 Source29:       https://github.com/hyprwm/hyprtoolkit/archive/refs/tags/v%{hyprtoolkit_version}.tar.gz#/hyprtoolkit-%{hyprtoolkit_version}.tar.gz
 Source30:       https://github.com/hyprwm/hyprland-guiutils/archive/refs/tags/v%{guiutils_version}.tar.gz#/hyprland-guiutils-%{guiutils_version}.tar.gz
 Source31:       https://github.com/hyprwm/xdg-desktop-portal-hyprland/archive/refs/tags/v%{portal_version}.tar.gz#/xdg-desktop-portal-hyprland-%{portal_version}.tar.gz
+Source40:       aquamarine-0.15.1-publish-startup-inputs.patch
+Source41:       aquamarine-input-startup-test.py
 
 # Requirements verified with a clean Fedora 44 Mock build.
 BuildRequires:  cmake
+BuildRequires:  patch
+BuildRequires:  python3
 BuildRequires:  abseil-cpp-devel
 BuildRequires:  cairo-devel
 BuildRequires:  file-devel
@@ -130,6 +134,7 @@ tar -xzf %{SOURCE28}
 tar -xzf %{SOURCE29}
 tar -xzf %{SOURCE30}
 tar -xzf %{SOURCE31}
+patch -d aquamarine-%{aquamarine_version} -p1 < %{SOURCE40}
 rm -rf xdg-desktop-portal-hyprland-%{portal_version}/subprojects/hyprland-protocols
 cp -a subprojects/hyprland-protocols xdg-desktop-portal-hyprland-%{portal_version}/subprojects/
 
@@ -285,6 +290,7 @@ test -x guiutils-build/utils/welcome/hyprland-welcome
 test -x guiutils-build/utils/run/hyprland-run
 test -x portal-build/xdg-desktop-portal-hyprland
 test -x portal-build/hyprland-share-picker/hyprland-share-picker
+python3 %{SOURCE41} %{SOURCE40}
 
 %install
 %cmake_install
@@ -336,6 +342,10 @@ rm -rf %{buildroot}%{_datadir}/fish/vendor_completions.d
 %{_userunitdir}/xdg-desktop-portal-hyprland.service
 
 %changelog
+* Sun Nov 22 2026 Strata Maintainers <maintainers@strata.dev> - 0.56.2-3
+- Announce input devices discovered before Aquamarine backend readiness exactly once
+- Run startup-input regression checks during RPM builds
+
 * Tue Oct 06 2026 Vu Dao Ngoc Hai <nameishai@users.noreply.github.com> - 0.56.2-2
 - Build xdg-desktop-portal-hyprland 1.4.1 as a subpackage
 

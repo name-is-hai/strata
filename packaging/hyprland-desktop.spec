@@ -2,7 +2,7 @@ Name:           hyprland-desktop
 # Preserve upgrades from the 4.0.0-alpha development packages.
 Epoch:          1
 Version:        1.1.1
-Release:        4%{?dist}
+Release:        5%{?dist}
 Summary:        Personal Hyprland desktop package set
 
 License:        MIT AND Unicode-DFS-2016
@@ -23,8 +23,8 @@ layers for DNF users.
 
 %package core
 Summary:        Core Hyprland session
-Requires:       hyprland = 0.56.2-2.fc44
-Requires:       hyprland-guiutils = 0.56.2-2.fc44
+Requires:       hyprland = 0.56.2-3.fc44
+Requires:       hyprland-guiutils = 0.56.2-3.fc44
 Requires:       uwsm >= 0.27.0
 Requires:       ghostty >= 1.3.1
 Requires:       jetbrains-mono-nerd-fonts >= 3.5.1
@@ -157,6 +157,9 @@ install -Dpm0644 LICENSE %{buildroot}%{_licensedir}/%{name}/LICENSE
 %license LICENSE
 
 %changelog
+* Sun Nov 22 2026 Strata Maintainers <maintainers@strata.dev> - 1:1.1.1-5
+- Require the Hyprland build that preserves early keyboard and media-control registration
+
 * Fri Nov 20 2026 Strata Maintainers <maintainers@strata.dev> - 1:1.1.1-4
 - Install the GNOME portal backend for the Nautilus file chooser
 
