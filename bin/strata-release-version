@@ -37,6 +37,23 @@ if $check; then
   [[ $notes_title == "# Strata $version" ]] || {
     echo 'Release notes do not match VERSION. Run bin/strata-release-version -m "Release message".' >&2; exit 1;
   }
+  # Utilities and the desktop package pin the compositor's full RPM release.
+  # Reject stale pins before CI builds or reuses an uninstallable package set.
+  hyprland_version=$(awk '/^Version:/ {print $2; exit}' packaging/hyprland-minimal.spec)
+  hyprland_release=$(awk '/^Release:/ {sub(/%.*/, "", $2); print $2; exit}' packaging/hyprland-minimal.spec)
+  utilities_version=$(awk '$1 == "%global" && $2 == "hyprland_version" {print $3; exit}' packaging/hyprland-utilities.spec)
+  utilities_release=$(awk '$1 == "%global" && $2 == "hyprland_release" {print $3; exit}' packaging/hyprland-utilities.spec)
+  [[ $utilities_version == "$hyprland_version" && $utilities_release == "$hyprland_release" ]] || {
+    echo "hyprland-utilities.spec must pin Hyprland $hyprland_version-$hyprland_release; rebuild utilities after changing the compositor RPM release." >&2
+    exit 1
+  }
+  for dependency in hyprland hyprland-guiutils; do
+    pin=$(awk -v name="$dependency" '$1 == "Requires:" && $2 == name && $3 == "=" {print $4; exit}' packaging/hyprland-desktop.spec)
+    [[ $pin == "$hyprland_version-$hyprland_release".fc[0-9]* ]] || {
+      echo "hyprland-desktop.spec must require $dependency $hyprland_version-$hyprland_release (found $pin)." >&2
+      exit 1
+    }
+  done
   exit 0
 fi
 if (( ${#messages[@]} )) || [[ $notes_title != "# Strata $version" ]]; then

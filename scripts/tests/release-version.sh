@@ -42,10 +42,27 @@ grep -Fxq -- "- $message" packaging/ghostty.spec
 "$package" config 9.0.2 -m 'Update the shell'
 [[ $(<runtime-version) == 9.0.2 && $(<VERSION) == 9.0.0 ]]
 "$release" --check
+# The v1.1.47 assembly failure: utilities reused with a pin to an older
+# compositor release must be rejected before builds and release planning.
+cp packaging/hyprland-utilities.spec utilities.original
+cp packaging/hyprland-desktop.spec desktop.original
+for mismatch in utilities_version utilities_release hyprland hyprland-guiutils; do
+  cp utilities.original packaging/hyprland-utilities.spec
+  cp desktop.original packaging/hyprland-desktop.spec
+  case "$mismatch" in
+    utilities_version) sed -i 's/^%global hyprland_version .*/%global hyprland_version 99.0.0/' packaging/hyprland-utilities.spec ;;
+    utilities_release) sed -i 's/^%global hyprland_release .*/%global hyprland_release 999/' packaging/hyprland-utilities.spec ;;
+    *) sed -i -E "s/^(Requires:[[:space:]]+$mismatch = ).*/\199.0.0-999.fc44/" packaging/hyprland-desktop.spec ;;
+  esac
+  if "$release" --check >/dev/null 2>&1; then echo "Stale $mismatch compositor pin accepted" >&2; exit 1; fi
+done
+cp utilities.original packaging/hyprland-utilities.spec
+cp desktop.original packaging/hyprland-desktop.spec
+"$release" --check
 printf 'broken\n' > runtime-version
 if "$release" --check >/dev/null 2>&1; then echo 'Runtime/spec mismatch accepted' >&2; exit 1; fi
 before=$(sha256sum VERSION packaging/*.spec)
 if "$package" ghostty 'bad/version' >/dev/null 2>&1; then exit 1; fi
 if "$package" ghostty 1.0 --release 0 >/dev/null 2>&1; then exit 1; fi
 [[ $before == "$(sha256sum VERSION packaging/*.spec)" ]]
-printf 'PASS: release-only versions, literal notes, independent RPM bumps, packaging releases and config runtime validation\n'
+printf 'PASS: independent RPM versions, literal notes, compositor dependency pins and config runtime validation\n'

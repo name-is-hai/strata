@@ -1,6 +1,6 @@
 Name:           hyprland-utilities
 Version:        1.1.1
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Tagged Hyprland desktop utility collection
 
 License:        BSD-3-Clause
@@ -10,7 +10,7 @@ URL:            https://hypr.land/
 %global hyprsunset_version 0.4.0
 %global hyprpicker_version 0.4.7
 %global hyprland_version 0.56.2
-%global hyprland_release 2
+%global hyprland_release 3
 %global hyprland_protocols_version 0.7.0
 %global hyprwayland_scanner_version 0.4.6
 %global hyprutils_version 0.14.2
@@ -176,6 +176,9 @@ DESTDIR=%{buildroot} cmake --install hyprpicker-build
 %{_mandir}/man1/hyprpicker.1*
 
 %changelog
+* Sun Nov 22 2026 Strata Maintainers <maintainers@strata.dev> - 1.1.1-2
+- Align hypridle, hyprsunset and hyprpicker dependencies with Hyprland 0.56.2-3
+
 * Tue Oct 20 2026 Strata Maintainers <maintainers@strata.dev> - 1.1.1-1
 - Stop building the unused Hyprlock package; Strata provides its own lock screen
 - Align the Strata package version with release 1.1.1
