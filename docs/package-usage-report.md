@@ -141,7 +141,7 @@ library dependencies are outside this inventory. `BuildRequires` are excluded.
 
 **hyprland-desktop-services**: `NetworkManager`, `NetworkManager-wifi`, `avahi`, `nss-mdns`, `wireless-regdb`, `pipewire`, `pipewire-pulseaudio`, `wireplumber`, `alsa-utils`, `bluez`, `blueman`, `brightnessctl`, `power-profiles-daemon`, `upower`, `ddcutil`, `bolt`, `xdg-desktop-portal`, `xdg-desktop-portal-hyprland-upstream >= 1.4.1`, `xdg-desktop-portal-gnome`, `xdg-desktop-portal-gtk`, `wl-clipboard`, `grim`, `slurp`, `wtype`, `libnotify`, `socat`, `jq`, `inotify-tools`, `gnome-keyring`, `gnome-keyring-pam`, `libsecret`, `gvfs`, `gvfs-mtp`, `gvfs-smb`, `gvfs-nfs`, `udisks2`, `udiskie`, `xdg-user-dirs`.
 
-**hyprland-desktop-apps**: `chromium`, `nautilus`, `file-roller`, `gnome-disk-utility`, `sushi`, `podman`, `podman-compose`, `toolbox`, `flatpak`, `fastfetch`, `btop`, `rsync`.
+**hyprland-desktop-apps**: `chromium`, `nautilus`, `file-roller`, `gnome-disk-utility`, `sushi`, `gcc-c++`, `libxcb-devel`, `libxkbcommon-devel`, `libxkbcommon-x11-devel`, `podman`, `podman-compose`, `toolbox`, `flatpak`, `fastfetch`, `btop`, `rsync`.
 
 **uwsm**: `python3-dbus`, `python3-pyxdg`, `systemd`, `util-linux`.
 

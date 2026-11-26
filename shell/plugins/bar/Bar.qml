@@ -54,6 +54,8 @@ Item {
   property bool useTransparentForeground: false
   property bool foregroundRefreshPending: false
   property bool foregroundRequestTransparent: false
+  property string foregroundRequestKey: ""
+  property int foregroundWallpaperRevision: 0
   property bool transparent: false
   property bool centerSectionHovered: false
   // One bar surface exists per monitor and each reports into this count, so a
@@ -1111,13 +1113,30 @@ Item {
     transparentForegroundTimer.restart()
   }
 
+  function invalidateForegroundSamples() {
+    foregroundWallpaperRevision++
+    scheduleTransparentForegroundRefresh()
+  }
+
+  function foregroundSampleKey() {
+    var screens = Quickshell.screens.map(function(screen) {
+      return [screen.name, screen.width, screen.height, screen.x, screen.y, screen.devicePixelRatio]
+    })
+    return JSON.stringify([requestedTransparent, position, barSize,
+      colorHex(themeForeground), colorHex(themeContrastForeground),
+      requestedTransparent ? foregroundWallpaperRevision : opaqueBarSample(), screens])
+  }
+
   function refreshOpaqueForeground() {
     if (requestedTransparent) return
+    var key = foregroundSampleKey()
+    if (key === foregroundRequestKey && useTransparentForeground) return
     if (transparentForegroundProc.running) {
       foregroundRefreshPending = true
       return
     }
     foregroundRequestTransparent = false
+    foregroundRequestKey = key
     foregroundRefreshPending = false
     transparentForegroundProc.command = [
       "strata-bar-text-color",
@@ -1132,11 +1151,14 @@ Item {
 
   function refreshTransparentForeground() {
     if (!requestedTransparent) return
+    var key = foregroundSampleKey()
+    if (key === foregroundRequestKey && useTransparentForeground) return
     if (transparentForegroundProc.running) {
       foregroundRefreshPending = true
       return
     }
     foregroundRequestTransparent = true
+    foregroundRequestKey = key
     foregroundRefreshPending = false
 
     transparentForegroundProc.command = [
@@ -1199,9 +1221,19 @@ Item {
 
   FileView {
     path: root.stateHome + "/strata/current"
+    preload: false
     watchChanges: true
     printErrors: false
-    onFileChanged: root.scheduleTransparentForegroundRefresh()
+    onFileChanged: root.invalidateForegroundSamples()
+  }
+
+  FileView {
+    path: root.stateHome + "/strata/current/background"
+    // Watch wallpaper replacement/edits without loading image bytes into QML.
+    preload: false
+    watchChanges: true
+    printErrors: false
+    onFileChanged: root.invalidateForegroundSamples()
   }
 
   function runProcess(process) {

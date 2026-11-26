@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 # strata:summary=Sample local foreground colors along each display's bar
 # strata:hidden=true
+import fcntl
+import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
+import time
 
 
 def luminance(rgb):
@@ -24,7 +28,7 @@ def color_at(rgb, preferred, alternate):
     return max((preferred, alternate, '#000000', '#ffffff'), key=contrast)
 
 
-def sample(path, monitor, edge, thickness, preferred, alternate):
+def sample(path, monitor, edge, thickness, preferred, alternate, lock_fd=None):
     width, height = int(monitor['width']), int(monitor['height'])
     if int(monitor.get('transform', 0)) % 2:
         width, height = height, width
@@ -34,11 +38,16 @@ def sample(path, monitor, edge, thickness, preferred, alternate):
     size = min(height if horizontal else width, max(1, round(thickness * float(monitor.get('scale', 1)))))
     crop = {'top': f'{width}x{size}+0+0', 'bottom': f'{width}x{size}+0+{height-size}',
             'left': f'{size}x{height}+0+0', 'right': f'{size}x{height}+{width-size}+0'}[edge]
-    result = subprocess.run(['magick', str(path) + '[0]', '-auto-orient',
+    result = subprocess.run(['magick', '-limit', 'thread', '1',
+        '-limit', 'memory', '128MiB', '-limit', 'map', '128MiB', '-limit', 'disk', '64MiB',
+        '-define', f'jpeg:size={width}x{height}', str(path) + '[0]', '-auto-orient',
         '-resize', f'{width}x{height}^', '-gravity', 'center', '-extent', f'{width}x{height}',
         '-gravity', 'NorthWest', '-crop', crop, '+repage', '-resize', '256x1!' if horizontal else '1x256!',
         '-colorspace', 'sRGB', '-depth', '8', 'rgb:-'], stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL, check=True, timeout=20).stdout
+        stderr=subprocess.DEVNULL, check=True, timeout=20,
+        # Keep the lock until the decoder exits even if a shell restart kills
+        # this Python helper first.
+        pass_fds=() if lock_fd is None else (lock_fd,)).stdout
     if len(result) != 256 * 3:
         raise ValueError('Unexpected sample size')
     return [color_at(result[i:i+3], preferred, alternate) for i in range(0, len(result), 3)]
@@ -51,14 +60,62 @@ def main():
     thickness = max(1, min(512, int(thickness)))
     path = (Path(os.environ['HOME']) / '.local/state/strata/current/background').resolve(strict=True)
     monitors = json.loads(subprocess.check_output(['hyprctl', 'monitors', '-j'], timeout=5))
-    samples = {}
-    for monitor in monitors:
-        if monitor.get('disabled') or monitor.get('name') == 'FALLBACK':
-            continue
+    cache_dir = Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache') / 'strata'
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    cache_path = cache_dir / 'bar-text-colors-v1.json'
+    # One image-processing job per user, even across overlapping shell instances.
+    # Recheck the cache after taking the lock so waiting callers reuse the result.
+    with (cache_dir / 'bar-text-colors.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
         try:
-            samples[monitor['name']] = sample(path, monitor, edge, thickness, preferred, alternate)
-        except (ValueError, KeyError, subprocess.SubprocessError, OSError):
-            continue
+            entries = json.loads(cache_path.read_text())
+            if not isinstance(entries, dict):
+                entries = {}
+        except (OSError, ValueError):
+            entries = {}
+        stat = path.stat()
+        image = [str(path), stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns]
+        samples = {}
+        changed = False
+        for monitor in monitors:
+            if monitor.get('disabled') or monitor.get('name') == 'FALLBACK':
+                continue
+            geometry = {key: monitor.get(key) for key in ('name', 'width', 'height', 'scale', 'transform', 'x', 'y')}
+            identity = [image, geometry, edge, thickness, preferred.lower(), alternate.lower()]
+            key = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
+            entry = entries.get(key)
+            colors = entry.get('colors') if isinstance(entry, dict) else None
+            retry_after = entry.get('retryAfter', 0) if isinstance(entry, dict) else 0
+            cached = isinstance(colors, list) and len(colors) == 256
+            failed_recently = colors is None and isinstance(retry_after, (int, float)) and retry_after > time.time()
+            if not cached and not failed_recently:
+                try:
+                    colors = sample(path, monitor, edge, thickness, preferred, alternate, lock.fileno())
+                    entry = {'colors': colors}
+                except (ValueError, KeyError, subprocess.SubprocessError, OSError):
+                    # A bad or over-budget wallpaper must not spawn a failing
+                    # decoder on every layout notification.
+                    entry = {'colors': None, 'retryAfter': time.time() + 30}
+                entries.pop(key, None)
+                entries[key] = entry
+                changed = True
+            colors = entry.get('colors')
+            if isinstance(colors, list) and len(colors) == 256:
+                samples[monitor['name']] = colors
+        if changed:
+            # Keep a bounded set of recent wallpapers/layouts. Cache hits are
+            # read-only; repeated notifications must not cause disk writes.
+            entries = dict(list(entries.items())[-32:])
+            temporary = None
+            try:
+                with tempfile.NamedTemporaryFile(mode='w', dir=cache_dir, prefix='.bar-colors-', delete=False) as handle:
+                    temporary = handle.name
+                    json.dump(entries, handle, separators=(',', ':'))
+                os.replace(temporary, cache_path)
+                temporary = None
+            finally:
+                if temporary is not None:
+                    os.unlink(temporary)
     print(json.dumps({'samples': samples}, separators=(',', ':')))
 
 

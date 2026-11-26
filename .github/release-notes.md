@@ -1,6 +1,5 @@
-# Strata 1.1.48
+# Strata 1.1.49
 
-- Fix startup registration of keyboards and media controls through the patched Aquamarine library
-- Rebuild Hyprland utilities against compositor 0.56.2-3 to fix fresh-install dependency resolution
-- Reject stale compositor dependency pins before release builds start
-- After installing, log out and back in or reboot to load the patched compositor library
+- Reduce transparent-bar background CPU and I/O work with cached contrast samples and unchanged-input detection
+- Limit image sampling resources and prevent overlapping decoders during shell restarts
+- Install gcc-c++, libxcb-devel, libxkbcommon-devel and libxkbcommon-x11-devel by default

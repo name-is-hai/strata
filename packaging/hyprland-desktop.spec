@@ -2,7 +2,7 @@ Name:           hyprland-desktop
 # Preserve upgrades from the 4.0.0-alpha development packages.
 Epoch:          1
 Version:        1.1.1
-Release:        5%{?dist}
+Release:        6%{?dist}
 Summary:        Personal Hyprland desktop package set
 
 License:        MIT AND Unicode-DFS-2016
@@ -119,7 +119,11 @@ Requires:       file-roller
 Requires:       gnome-disk-utility
 Requires:       sushi
 
-# Fedora-native rootless containers and development environments.
+# C++ compiler, X11 development libraries, and container environments.
+Requires:       gcc-c++
+Requires:       libxcb-devel
+Requires:       libxkbcommon-devel
+Requires:       libxkbcommon-x11-devel
 Requires:       podman
 Requires:       podman-compose
 Requires:       toolbox
@@ -157,6 +161,9 @@ install -Dpm0644 LICENSE %{buildroot}%{_licensedir}/%{name}/LICENSE
 %license LICENSE
 
 %changelog
+* Thu Nov 26 2026 Strata Maintainers <maintainers@strata.dev> - 1:1.1.1-6
+- Install gcc-c++ and XCB/XKB development libraries by default
+
 * Sun Nov 22 2026 Strata Maintainers <maintainers@strata.dev> - 1:1.1.1-5
 - Require the Hyprland build that preserves early keyboard and media-control registration
 
