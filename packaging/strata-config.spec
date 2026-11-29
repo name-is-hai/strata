@@ -2,7 +2,7 @@ Name:           strata-config
 # Preserve upgrades from the 4.0.0-alpha development packages.
 Epoch:          1
 Version:        1.1.23
-Release:        22%{?dist}
+Release:        23%{?dist}
 Summary:        Desktop configuration defaults for Strata
 
 License:        MIT AND LicenseRef-Win11OSX AND GPL-2.0-or-later AND LGPL-3.0-or-later AND CC-BY-SA-4.0 AND CC-BY-SA-3.0 AND CC-BY-3.0 AND CC0-1.0
@@ -439,6 +439,10 @@ fi
 %{_userunitdir}/strata-castd.service
 
 %changelog
+* Sun Nov 29 2026 Strata Maintainers <maintainers@strata.dev> - 1:1.1.23-23
+- Keep greeter startup working when diagnostic logs cannot be opened or written
+- Cap greeter logs at 1 MiB and preserve text login when temporary storage fails
+
 * Thu Nov 26 2026 Strata Maintainers <maintainers@strata.dev> - 1:1.1.23-22
 - Cache transparent-bar wallpaper samples and skip unchanged sampling requests
 - Bound image processing resources and serialize decoders across shell restarts

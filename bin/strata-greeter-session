@@ -26,7 +26,26 @@ export STRATA_GREETER_USER_SHELL_FILE=/usr/share/strata/greeter/theme/user-shell
 exec 3>&1 4>&2
 printf '\033[2J\033[H\033[?25l' >&3
 umask 077
-exec >"${HOME:-/var/lib/greetd}/strata-greeter.log" 2>&1
+if { exec 5>"${HOME:-/var/lib/greetd}/strata-greeter.log"; } 2>/dev/null; then
+  # Retain at most 1 MiB per greeter session. Always drain the pipe after the
+  # limit or a write failure, so full storage cannot break the compositor's
+  # stdout with SIGPIPE. The limit applies only to diagnostics, not its files.
+  exec > >(
+    exec 1>&5 2>/dev/null 3>&- 4>&- 5>&-
+    head -c 1048576 || true
+    cat >/dev/null
+  ) 2>&1
+  exec 5>&-
+else
+  printf 'Strata greeter: log unavailable; continuing without file logging.\n' >&4 || true
+  exec >/dev/null 2>&1
+fi
+
+fallback_login() {
+  printf '\033[2J\033[H\033[?25h' >&3 || true
+  exec 1>&3 2>&4
+  exec /usr/bin/agreety --cmd 'systemd-cat -t strata-login-session uwsm start -e -D Hyprland hyprland.desktop'
+}
 
 # A closed panel can leave a hybrid-GPU greeter rendering through the laptop's
 # GPU before the external output is ready. Start on the connected external
@@ -42,9 +61,12 @@ fi
 
 # greetd waits for this compositor to exit before it starts the authenticated
 # user's session. A minimal, separate Hyprland config cannot start user apps.
-marker=$(mktemp /tmp/strata-greeter-started.XXXXXX)
+if ! marker=$(mktemp /tmp/strata-greeter-started.XXXXXX); then
+  # Authentication must not depend on being able to create a temporary file.
+  fallback_login
+fi
 export STRATA_GREETER_STARTED_FILE=$marker
-trap 'rm -f -- "$marker"; printf "\033[2J\033[H\033[?25h" >&3 || true' EXIT
+trap 'rm -f -- "$marker" || true; printf "\033[2J\033[H\033[?25h" >&3 || true' EXIT
 
 set +e
 /usr/bin/Hyprland --config /usr/share/strata/greeter/hyprland.lua
@@ -54,7 +76,5 @@ if grep -qx started "$marker" 2>/dev/null; then
 fi
 
 # A broken graphical greeter must leave a working text login on this VT.
-rm -f -- "$marker"
-printf '\033[2J\033[H\033[?25h' >&3
-exec 1>&3 2>&4
-exec /usr/bin/agreety --cmd 'systemd-cat -t strata-login-session uwsm start -e -D Hyprland hyprland.desktop'
+rm -f -- "$marker" || true
+fallback_login

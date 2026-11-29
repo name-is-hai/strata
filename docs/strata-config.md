@@ -779,6 +779,14 @@ the background on every output. If the graphical greeter fails before login,
 `agreety` provides a text login on the same VT. The user's Strata session
 starts only after greetd accepts authentication and the greeter exits.
 
+Greeter diagnostics keep the first 1 MiB of each session in
+`/var/lib/greetd/strata-greeter.log`, replacing the previous session's log.
+An unavailable or full log is optional: the greeter continues without file
+logging. Output beyond the limit is discarded without breaking the greeter's
+output pipe. If the startup marker cannot be created, the launcher starts the
+text login directly. These safeguards do not free disk space; desktop apps
+can still need space to save their own state.
+
 `Super+Shift+Alt+Left/Right/Up/Down` moves the entire active desktop to the
 neighboring output, including windows hidden by three-finger down. It keeps
 the local number when free, otherwise uses the first free number. This is an
