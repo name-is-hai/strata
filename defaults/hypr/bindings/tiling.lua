@@ -12,6 +12,17 @@ for _, direction in ipairs({ "left", "right", "up", "down" }) do
     md.bind("SUPER + SHIFT + " .. direction, "Swap window " .. direction, hl.dsp.window.swap({ direction = direction }))
 end
 
+for _, resize in ipairs({
+    { "left", -20, 0 },
+    { "right", 20, 0 },
+    { "up", 0, -20 },
+    { "down", 0, 20 },
+}) do
+    md.bind("SUPER + CTRL + " .. resize[1], "Resize window " .. resize[1],
+        hl.dsp.window.resize({ x = resize[2], y = resize[3], relative = true }),
+        { repeating = true })
+end
+
 local altTabActive = false
 
 local function switchPreview(direction)
