@@ -1,3 +1,3 @@
-# Strata 1.1.51
+# Strata 1.1.52
 
-- Resize the focused window with Super+Ctrl+arrow keys; hold an arrow to keep resizing.
+- Improve clipboard search and scrolling responsiveness while preserving full copied contents.

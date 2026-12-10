@@ -172,20 +172,21 @@ Item {
   function rebuildDisplay() {
     var rows = ClipboardHistory.displayRows(root.history, root.filterText, 50)
 
-    displayModel.clear()
+    var nextRows = []
     for (var i = 0; i < rows.length; i++) {
       var row = rows[i]
-      displayModel.append({
+      nextRows.push({
         entryType: row.entryType,
         pinned: row.pinned,
-        fullText: row.fullText,
-        previewText: row.previewText,
+        fullText: ClipboardHistory.cardText(row.fullText),
+        previewText: ClipboardHistory.cardText(row.previewText),
         previewImage: row.previewImage ? Util.fileUrl(row.previewImage) : "",
         path: row.path,
         mime: row.mime,
         historyIndex: row.index
       })
     }
+    ClipboardHistory.updateDisplayModel(displayModel, nextRows)
 
     if (displayModel.count === 0) selectedIndex = 0
     else if (selectedIndex >= displayModel.count) selectedIndex = displayModel.count - 1
@@ -574,6 +575,8 @@ Item {
             // Delegates paint inside this clip, including their border pixels.
             pixelAligned: true
             model: displayModel
+            reuseItems: true
+            cacheBuffer: height
             clip: true
             spacing: Style.space(8)
             boundsBehavior: Flickable.StopAtBounds

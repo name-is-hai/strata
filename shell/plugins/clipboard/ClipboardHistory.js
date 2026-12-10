@@ -180,6 +180,32 @@ function fullText(entry) {
   return String(entry.text || "")
 }
 
+// A two-line card never needs to lay out thousands of characters. Keep the
+// search prefix separate: pasting still uses the untouched history entry.
+function cardText(text) {
+  var value = String(text || "")
+  return value.length > 512 ? value.slice(0, 512) + "\u2026" : value
+}
+
+// Keep existing delegates alive while typing instead of clearing the model.
+// Skip unchanged rows as well (including a file watcher echoing our own save).
+function updateDisplayModel(model, rows) {
+  for (var i = 0; i < rows.length; i++) {
+    var next = rows[i]
+    if (i >= model.count) {
+      model.append(next)
+      continue
+    }
+    var current = model.get(i)
+    var changed = false
+    for (var key in next) {
+      if (current[key] !== next[key]) { changed = true; break }
+    }
+    if (changed) model.set(i, next)
+  }
+  if (model.count > rows.length) model.remove(rows.length, model.count - rows.length)
+}
+
 // The picker only ever searches and renders a prefix of an entry, so scan and
 // render just that much. A single huge paste otherwise costs hundreds of
 // megabytes of string work on every keystroke and stalls the whole shell.
@@ -251,6 +277,8 @@ if (typeof module !== "undefined") {
     filePaths: filePaths,
     fileEntryText: fileEntryText,
     fullText: fullText,
+    cardText: cardText,
+    updateDisplayModel: updateDisplayModel,
     displayRows: displayRows
   }
 }
