@@ -118,6 +118,7 @@ Item {
   property var clickTargets: []
   property var moduleSlots: []
   property var pluginBarApis: ({})
+  property int nextPluginBarSlotId: 0
   // target -> { target, pluginId, clickTarget, popout }. Keyed by object so a
   // registration edits one entry in place instead of copying and rescanning an
   // array in QML; Qt's Map still finds a key by a native linear scan.
@@ -133,10 +134,10 @@ Item {
     return JSON.parse(JSON.stringify(root.layoutConfig || {}))
   }
 
-  function bindPluginBarApi(api) {
+  function bindPluginBarApi(api, slot) {
     if (!api) return
     api.foreground = Qt.binding(function() { return root.barForeground })
-    api.barForeground = Qt.binding(function() { return root.barForeground })
+    api.barForeground = Qt.binding(function() { return root.foregroundForItem(slot) })
     api.background = Qt.binding(function() { return root.background })
     api.urgent = Qt.binding(function() { return root.urgent })
     api.fontFamily = Qt.binding(function() { return root.fontFamily })
@@ -236,22 +237,25 @@ Item {
   // A plugin may read api.activePopout right after asking for its popout, so
   // its own api is brought up to date inline; everyone else waits for the
   // coalesced resync.
-  function requestPluginPopout(pluginId, owner) {
+  function requestPluginPopout(pluginId, owner, api) {
     if (!root.markPluginObject(pluginId, owner, "popout")) return
     root.requestPopout(owner)
-    root.syncPluginBarApiObjects(pluginBarApis[String(pluginId || "")])
+    root.syncPluginBarApiObjects(api)
   }
 
-  function releasePluginPopout(pluginId, owner) {
+  function releasePluginPopout(pluginId, owner, api) {
     if (!root.pluginOwnsBarObject(pluginId, owner)) return
     root.releasePopout(owner)
     root.unmarkPluginObject(pluginId, owner, "popout")
-    root.syncPluginBarApiObjects(pluginBarApis[String(pluginId || "")])
+    root.syncPluginBarApiObjects(api)
   }
 
-  function pluginBarApiFor(pluginId, moduleName, registered) {
-    var key = String(pluginId || "")
-    if (!key) return null
+  function pluginBarApiFor(slot) {
+    var pluginId = slot.pluginApiId
+    if (!pluginId) return null
+    var key = slot.pluginApiKey
+    var moduleName = slot.moduleName
+    var registered = slot.registered
 
     var pluginShell = null
     if (registered && root.shell && typeof root.shell.pluginShellForId === "function") {
@@ -262,7 +266,7 @@ Item {
       // Replacement bars receive a service-less entry facade. Giving an
       // untrusted bar a generic facade factory would let it retrieve another
       // third-party plugin's live service object.
-      pluginShell = root.shell.pluginShellForBarEntry(key, moduleName)
+      pluginShell = root.shell.pluginShellForBarEntry(pluginId, moduleName)
     }
 
     if (pluginBarApis[key]) {
@@ -271,16 +275,16 @@ Item {
     }
 
     var api = pluginBarApiComponent.createObject(null, {
-      pluginId: key,
+      pluginId: pluginId,
       moduleName: String(moduleName || ""),
       shell: pluginShell,
       _foregroundForItem: function(target) { return root.foregroundForItem(target) },
       _showTooltip: function(target, text) { root.showTooltip(target, text) },
       _hideTooltip: function(target) { root.hideTooltip(target) },
-      _registerClickTarget: function(target) { root.registerPluginClickTarget(key, target) },
-      _unregisterClickTarget: function(target) { root.unregisterPluginClickTarget(key, target) },
-      _requestPopout: function(owner) { root.requestPluginPopout(key, owner) },
-      _releasePopout: function(owner) { root.releasePluginPopout(key, owner) },
+      _registerClickTarget: function(target) { root.registerPluginClickTarget(pluginId, target) },
+      _unregisterClickTarget: function(target) { root.unregisterPluginClickTarget(pluginId, target) },
+      _requestPopout: function(owner) { root.requestPluginPopout(pluginId, owner, api) },
+      _releasePopout: function(owner) { root.releasePluginPopout(pluginId, owner, api) },
       _switchPanelFrom: function(owner, direction) { return root.switchPanelFrom(owner, direction) },
       _targetBelongsToWindow: function(target, window) { return root.targetBelongsToWindow(target, window) },
       _moduleWidgets: function(requestedId) {
@@ -293,7 +297,7 @@ Item {
       }
     })
     if (!api) return null
-    root.bindPluginBarApi(api)
+    root.bindPluginBarApi(api, slot)
 
     var next = ({})
     for (var id in pluginBarApis) next[id] = pluginBarApis[id]
@@ -302,10 +306,10 @@ Item {
     return api
   }
 
-  function pluginBarApiUsed(pluginId) {
+  function pluginBarApiUsed(key) {
     for (var i = 0; i < moduleSlots.length; i++) {
       var slot = moduleSlots[i]
-      if (slot && slot.pluginApiId === pluginId) return true
+      if (slot && slot.pluginApiKey === key) return true
     }
     return false
   }
@@ -329,7 +333,8 @@ Item {
         next[id] = api
         continue
       }
-      root.releasePluginObjects(id)
+      if (api && !moduleSlots.some(function(slot) { return slot && slot.pluginApiId === api.pluginId }))
+        root.releasePluginObjects(api.pluginId)
       if (api && typeof api.destroy === "function") api.destroy()
     }
     pluginBarApis = next
@@ -342,7 +347,7 @@ Item {
 
   Component.onDestruction: {
     for (var id in pluginBarApis) {
-      root.releasePluginObjects(id)
+      if (pluginBarApis[id]) root.releasePluginObjects(pluginBarApis[id].pluginId)
       // Child widgets still use their styling facade during teardown. Keep it
       // alive until those children and their pending callbacks are gone.
       if (pluginBarApis[id] && typeof pluginBarApis[id].destroy === "function")
@@ -1949,6 +1954,8 @@ Item {
     readonly property var registryMetadata: root.barWidgetRegistry.metadataFor(root.canonicalWidgetId(moduleName))
     readonly property bool firstParty: registryMetadata && registryMetadata.firstParty === true
     readonly property string pluginApiId: registered ? root.canonicalWidgetId(moduleName) : "bar-entry:" + moduleName
+    property int pluginBarSlotId: 0
+    readonly property string pluginApiKey: pluginApiId + ":" + pluginBarSlotId
     // Re-evaluate when the registry mutates (Component reference changes,
     // plugin enabled/disabled, etc.). Reading the `widgets` property creates
     // the binding dependency — the wrapped function call alone wouldn't.
@@ -2172,8 +2179,10 @@ Item {
     function injectProps() {
       var target = activeItem
       if (!target) return
-      if ("bar" in target) target.bar = firstParty
-        ? root : root.pluginBarApiFor(pluginApiId, moduleName, registered)
+      if ("bar" in target) {
+        if (!firstParty && pluginBarSlotId === 0) pluginBarSlotId = ++root.nextPluginBarSlotId
+        target.bar = firstParty ? root : root.pluginBarApiFor(slot)
+      }
       if ("moduleName" in target) target.moduleName = moduleName
       if ("settings" in target) target.settings = moduleSettings
       if ("slotHovered" in target) target.slotHovered = Qt.binding(function() {

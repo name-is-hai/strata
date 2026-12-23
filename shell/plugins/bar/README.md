@@ -22,9 +22,10 @@ sufficient contrast against the opaque bar surface, then try the other theme
 color and finally black or white if needed. In transparent mode, Strata samples the
 wallpaper strip behind each display's bar once and gives each shared bar
 widget a foreground for its own position. Bright and dark wallpaper areas can
-therefore show dark and light text at the same time. Custom widgets can use
-`bar.foregroundForItem(item)` for the same behavior; `bar.foreground` remains
-the fallback color. Recording and warning colors retain their meaning.
+therefore show dark and light text at the same time. Third-party widgets get
+their slot's adaptive color from `bar.barForeground`. They can also call
+`bar.foregroundForItem(item)` to sample a specific item. `bar.foreground`
+provides the shared bar color for plugin UI such as popups.
 
 Example `shell.json` (bar subtree only shown):
 

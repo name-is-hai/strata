@@ -2,7 +2,7 @@ Name:           strata-config
 # Preserve upgrades from the 4.0.0-alpha development packages.
 Epoch:          1
 Version:        1.1.23
-Release:        27%{?dist}
+Release:        28%{?dist}
 Summary:        Desktop configuration defaults for Strata
 
 License:        MIT AND LicenseRef-Win11OSX AND GPL-2.0-or-later AND LGPL-3.0-or-later AND CC-BY-SA-4.0 AND CC-BY-SA-3.0 AND CC-BY-3.0 AND CC0-1.0
@@ -459,6 +459,9 @@ fi
 %{_userunitdir}/strata-castd.service
 
 %changelog
+* Wed Dec 23 2026 Strata Maintainers <maintainers@strata.dev> - 1:1.1.23-28
+- Use adaptive foreground colors for third-party bar widgets at their own slot positions.
+
 * Wed Dec 23 2026 Strata Maintainers <maintainers@strata.dev> - 1:1.1.23-27
 - Keep the Fcitx Qt plugin recommended so Fedora Qt updates do not block installation.
 
