@@ -9,6 +9,7 @@ export QT_QPA_PLATFORM=wayland
 export SDL_VIDEODRIVER=wayland
 export INPUT_METHOD=fcitx
 export QT_IM_MODULE=fcitx
+export QT_IM_MODULES="fcitx;wayland"
 export SDL_IM_MODULE=fcitx
 export XMODIFIERS=@im=fcitx
 

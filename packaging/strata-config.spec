@@ -2,7 +2,7 @@ Name:           strata-config
 # Preserve upgrades from the 4.0.0-alpha development packages.
 Epoch:          1
 Version:        1.1.23
-Release:        26%{?dist}
+Release:        27%{?dist}
 Summary:        Desktop configuration defaults for Strata
 
 License:        MIT AND LicenseRef-Win11OSX AND GPL-2.0-or-later AND LGPL-3.0-or-later AND CC-BY-SA-4.0 AND CC-BY-SA-3.0 AND CC-BY-3.0 AND CC0-1.0
@@ -68,8 +68,11 @@ Requires:       gnome-keyring-pam
 Requires:       strata-lock-auth >= 0.1-4
 Requires:       fcitx5
 Requires:       fcitx5-gtk
-Requires:       fcitx5-qt
-Requires:       fcitx5-configtool
+# Fedora's Qt input plugin pins the exact Qt build. Keep it when compatible,
+# while allowing native Wayland input during Fedora's Qt update transitions.
+Recommends:     fcitx5-qt
+# The settings GUI also links against the version-locked Qt plugin.
+Recommends:     fcitx5-configtool
 Requires:       fcitx5-unikey
 Requires:       ImageMagick
 Requires:       gawk
@@ -456,6 +459,9 @@ fi
 %{_userunitdir}/strata-castd.service
 
 %changelog
+* Wed Dec 23 2026 Strata Maintainers <maintainers@strata.dev> - 1:1.1.23-27
+- Keep the Fcitx Qt plugin recommended so Fedora Qt updates do not block installation.
+
 * Wed Dec 23 2026 Strata Maintainers <maintainers@strata.dev> - 1:1.1.23-26
 - Bundle Aether 5.1 with the Strata theme bridge and update the default Hyprland blur.
 

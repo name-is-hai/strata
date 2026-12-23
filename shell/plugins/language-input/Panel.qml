@@ -45,7 +45,19 @@ Panel {
     selectQuery.command = ["fcitx5-remote", "-s", method]
     selectQuery.running = true
   }
-  function openSettings() { Quickshell.execDetached(["fcitx5-configtool"]) }
+  function openSettings() {
+    errorText = ""
+    if (!settingsQuery.running) settingsQuery.running = true
+  }
+
+  Process {
+    id: settingsQuery
+    command: ["sh", "-c", "command -v fcitx5-configtool >/dev/null"]
+    onExited: function(exitCode) {
+      if (exitCode === 0) Quickshell.execDetached(["fcitx5-configtool"])
+      else root.errorText = "Fcitx Configuration is unavailable. Install fcitx5-configtool when Fedora provides a compatible Qt build."
+    }
+  }
   function modifierNames(modifiers) {
     var names = []
     if (modifiers & Qt.ControlModifier) names.push("Control")
