@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Aether
+Comment=Create palettes and themes for Strata
+Exec=/usr/share/strata/bin/strata-aether
+Icon=/usr/share/strata/aether/icon.png
+Terminal=false
+Categories=Settings;DesktopSettings;
+Keywords=theme;wallpaper;palette;color;
+StartupNotify=true

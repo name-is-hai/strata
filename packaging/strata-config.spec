@@ -2,7 +2,7 @@ Name:           strata-config
 # Preserve upgrades from the 4.0.0-alpha development packages.
 Epoch:          1
 Version:        1.1.23
-Release:        25%{?dist}
+Release:        26%{?dist}
 Summary:        Desktop configuration defaults for Strata
 
 License:        MIT AND LicenseRef-Win11OSX AND GPL-2.0-or-later AND LGPL-3.0-or-later AND CC-BY-SA-4.0 AND CC-BY-SA-3.0 AND CC-BY-3.0 AND CC0-1.0
@@ -11,6 +11,9 @@ Source0:        %{name}-%{version}.tar.gz
 Source1:        https://github.com/alchemy/waycast/releases/download/v0.6.1/waycast-v0.6.1-linux-amd64.tar.gz
 Source2:        https://github.com/alchemy/doubletake/releases/download/v0.4.0-alchemy.5/doubletake-v0.4.0-alchemy.5-linux-amd64.tar.gz
 Source3:        https://github.com/MuNeNiCK/hypr-rdp/releases/download/v0.1.7/hypr-rdp-v0.1.7-x86_64-linux.tar.gz
+%global aether_version 5.1.0
+Source4:        https://github.com/omacom/aether/releases/download/v%{aether_version}/aether-linux-amd64
+Source5:        https://github.com/omacom/aether/archive/refs/tags/v%{aether_version}.tar.gz
 
 ExclusiveArch:   x86_64
 BuildRequires:    cmake
@@ -52,6 +55,7 @@ Requires:       hyprcursor >= 0.1.11
 Requires:       hyprlang
 Requires:       libevdev
 Requires:       python3
+Requires:       webkit2gtk4.1
 Requires:       dnf5
 Requires:       rpm
 Requires:       sudo
@@ -208,6 +212,10 @@ tar -xzf %{SOURCE2}
 printf 'bf8b42a1764e420001cd4b3f672d94165e4203f21ff38de269ec67aa75eeba58  %%s\n' '%{SOURCE3}' | sha256sum -c -
 mkdir hypr-rdp-upstream
 tar -xzf %{SOURCE3} -C hypr-rdp-upstream --no-same-owner -- hypr-rdp LICENSE
+printf '5d6177da0c80ee8705721edd5234cced60b4ab5a1cdf6365a679887c16b09be5  %%s\n' '%{SOURCE4}' | sha256sum -c -
+printf '56c39f07d02e37a6193ad62f2113723406e3da108173676543cc7d33c46d1740  %%s\n' '%{SOURCE5}' | sha256sum -c -
+tar -xzf %{SOURCE5} --no-same-owner -- aether-%{aether_version}/LICENSE aether-%{aether_version}/icon.png
+cp aether-%{aether_version}/LICENSE AETHER-LICENSE
 
 %build
 g++ %{optflags} -std=c++17 native/strata-font-ink.cpp $(pkg-config --cflags --libs Qt6Gui) -o strata-font-ink
@@ -231,6 +239,11 @@ CARGO_TARGET_DIR="${STRATA_CASTING_BUILD_CACHE:-$PWD/casting-target}" cargo test
 
 %install
 install -Dpm755 hypr-rdp-upstream/hypr-rdp %{buildroot}%{_datadir}/strata/rdp/hypr-rdp
+install -Dpm0755 %{SOURCE4} %{buildroot}%{_datadir}/strata/aether/aether
+install -Dpm0644 aether-%{aether_version}/icon.png %{buildroot}%{_datadir}/strata/aether/icon.png
+install -Dpm0644 defaults/applications/aether.desktop %{buildroot}%{_datadir}/applications/aether.desktop
+install -Dpm0644 defaults/applications/li.oever.aether.url-handler.desktop \
+    %{buildroot}%{_datadir}/applications/li.oever.aether.url-handler.desktop
 DESTDIR=%{buildroot} cmake --install strata-snip-build
 install -Dpm 0755 strata-font-ink %{buildroot}%{_datadir}/strata/bin/strata-font-ink
 install -Dpm 0755 strata-wiggle-monitor %{buildroot}%{_datadir}/strata/bin/strata-wiggle-monitor
@@ -366,6 +379,7 @@ fi
 
 %files
 %license hypr-rdp-upstream/LICENSE
+%license AETHER-LICENSE
 %{_prefix}/lib/dracut/dracut.conf.d/60-strata-early-graphics.conf
 %license defaults/icons/Win11OSX/LICENSE.txt
 %license LICENSE third_party/wiggle/LICENSE shell/plugins/services/media/MEDIA-CONTROL-LICENSE shell/plugins/panels/wireless-display/LICENSE shell/plugins/panels/cast/LICENSE
@@ -379,6 +393,9 @@ fi
 %doc docs/strata-config.md
 %{_prefix}/lib/udev/rules.d/70-strata-wiggle.rules
 %{_datadir}/applications/strata-snip.desktop
+%{_datadir}/applications/aether.desktop
+%{_datadir}/applications/li.oever.aether.url-handler.desktop
+%{_datadir}/strata/aether/
 %{_datadir}/applications/strata-editor.desktop
 %{_datadir}/applications/strata-image-editor.desktop
 %{_datadir}/applications/hyprland-mimeapps.list
@@ -439,6 +456,9 @@ fi
 %{_userunitdir}/strata-castd.service
 
 %changelog
+* Wed Dec 23 2026 Strata Maintainers <maintainers@strata.dev> - 1:1.1.23-26
+- Bundle Aether 5.1 with the Strata theme bridge and update the default Hyprland blur.
+
 * Thu Dec 10 2026 Strata Maintainers <maintainers@strata.dev> - 1:1.1.23-25
 - Reduce clipboard search and scrolling work by updating rows in place, reusing delegates, and bounding rendered previews.
 

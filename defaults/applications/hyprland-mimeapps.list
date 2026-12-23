@@ -1,5 +1,6 @@
 # Desktop defaults have lower priority than the user's mimeapps.list.
 [Default Applications]
+x-scheme-handler/aether=li.oever.aether.url-handler.desktop;
 video/mp4=io.github.celluloid_player.Celluloid.desktop;
 video/webm=io.github.celluloid_player.Celluloid.desktop;
 video/x-matroska=io.github.celluloid_player.Celluloid.desktop;

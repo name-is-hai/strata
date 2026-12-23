@@ -1,0 +1,151 @@
+#!/usr/bin/python3
+# strata:summary=Launch Aether with Strata theme integration
+# strata:args=[AETHER_ARGS...]
+"""Translate Aether's Omarchy theme commands inside its own launch environment."""
+
+import fcntl
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import tomllib
+
+
+IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+MANAGED_MARKER = ".strata-aether-managed"
+
+
+def link(path, target, replace_symlink=False):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.is_symlink() and path.readlink() == target:
+        return
+    if replace_symlink and path.is_symlink():
+        with tempfile.TemporaryDirectory(dir=path.parent) as temp:
+            replacement = Path(temp) / path.name
+            replacement.symlink_to(target)
+            replacement.replace(path)
+        return
+    path.symlink_to(target)
+
+
+def launch(args):
+    home = Path.home()
+    root = os.getenv("STRATA_PATH") or "/usr/share/strata"
+    binary = home / ".local/bin/aether"
+    if not binary.is_file() or not os.access(binary, os.X_OK):
+        binary = Path(root) / "aether/aether"
+    if not binary.is_file() or not os.access(binary, os.X_OK):
+        raise ValueError("Aether is missing. Install or update strata-config.")
+
+    state = Path(os.getenv("XDG_STATE_HOME") or str(home / ".local/state"))
+    private_home = state / "strata/aether/home"
+    private_home.mkdir(mode=0o700, parents=True, exist_ok=True)
+    link(private_home / "bin/omarchy", Path(__file__).resolve(), replace_symlink=True)
+    link(private_home / ".local/state/omarchy/current",
+         home / ".local/state/strata/current")
+    (private_home / ".config/omarchy/themes").mkdir(parents=True, exist_ok=True)
+    if (home / "Wallpapers").is_dir():
+        link(private_home / "Wallpapers", home / "Wallpapers")
+
+    env = dict(os.environ, STRATA_AETHER_HOME=str(home), HOME=str(private_home),
+               STRATA_PATH=root, OMARCHY_PATH=root,
+               AETHER_EXTRA_THEME_DIRS=str(home / ".config/strata/themes"),
+               PATH=f"{private_home / 'bin'}:{os.environ['PATH']}")
+    for key, default in (("XDG_CONFIG_HOME", ".config"),
+                         ("XDG_DATA_HOME", ".local/share"),
+                         ("XDG_CACHE_HOME", ".cache"),
+                         ("XDG_STATE_HOME", ".local/state")):
+        env[key] = os.getenv(key) or str(home / default)
+    os.execve(binary, [str(binary), *args], env)
+
+
+def run_strata(command, args, real_home, skip_background=False):
+    env = dict(os.environ, HOME=str(real_home),
+               STRATA_THEME_SKIP_BACKGROUND="1" if skip_background else "0")
+    bin_dir = Path(env["STRATA_PATH"]) / "bin"
+    env["PATH"] = f"{bin_dir}:{env['PATH']}"
+    return subprocess.run([bin_dir / command, *args], env=env, check=False).returncode
+
+
+def install_theme(source, target, real_home, skip_background):
+    marker = target / MANAGED_MARKER
+    if target.is_symlink() or (target.exists() and not marker.is_file()):
+        raise ValueError(f"Aether cannot replace an existing Strata theme: {target.name}")
+
+    colors = source / "colors.toml"
+    palette = tomllib.loads(colors.read_text())
+    for key in ("background", "foreground"):
+        if not re.fullmatch(r"#[0-9a-fA-F]{6}", str(palette.get(key, ""))):
+            raise ValueError(f"Aether theme is missing a valid {key} color")
+
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".aether-", dir=target.parent) as temp:
+        staging = Path(temp) / "new"
+        previous = Path(temp) / "previous"
+        staging.mkdir()
+        (staging / MANAGED_MARKER).touch()
+        shutil.copyfile(colors, staging / "colors.toml")
+        for image in (source / "backgrounds").glob("*"):
+            if image.suffix.lower() in IMAGE_EXTENSIONS and image.is_file() and not image.is_symlink():
+                backgrounds = staging / "backgrounds"
+                backgrounds.mkdir(exist_ok=True)
+                shutil.copyfile(image, backgrounds / image.name)
+
+        if target.exists():
+            target.rename(previous)
+        try:
+            staging.rename(target)
+            result = run_strata("strata-theme-set", [target.name], real_home, skip_background)
+            if result == 0:
+                return 0
+        except OSError:
+            if target.exists():
+                target.rename(staging)
+            if previous.exists():
+                previous.rename(target)
+            raise
+        target.rename(staging)
+        if previous.exists():
+            previous.rename(target)
+        return result
+
+
+def bridge(args):
+    real_home = Path(os.environ["STRATA_AETHER_HOME"])
+    if args == ["version"]:
+        # This is the Omarchy theme interface emulated by the launcher.
+        print("4.5.0")
+        return 0
+    if len(args) == 4 and args[:3] == ["theme", "bg", "set"]:
+        background = Path(args[3]).resolve(strict=True)
+        if not background.is_file() or background.suffix.lower() not in IMAGE_EXTENSIONS:
+            raise ValueError(f"Unsupported Aether wallpaper: {background}")
+        return run_strata("strata-theme-bg-set", [str(background)], real_home)
+    if len(args) == 3 and args[:2] == ["theme", "set"]:
+        name = args[2]
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", name):
+            raise ValueError("Invalid Aether theme name")
+        source = Path.home() / ".config/omarchy/themes" / name
+        skip_background = os.getenv("OMARCHY_THEME_SKIP_BACKGROUND") == "1"
+        if not source.is_dir():
+            return run_strata("strata-theme-set", [name], real_home, skip_background)
+        # Serialize overlapping CLI and GUI applies before publishing the copy.
+        with (Path.home() / "theme.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            target = real_home / ".config/strata/themes" / name.lower()
+            if (Path(os.environ["STRATA_PATH"]) / "themes" / target.name).exists():
+                raise ValueError(f"Aether cannot replace a built-in Strata theme: {target.name}")
+            return install_theme(source, target, real_home, skip_background)
+    raise ValueError(f"Unsupported Aether desktop command: {' '.join(args)}")
+
+
+if __name__ == "__main__":
+    try:
+        if Path(sys.argv[0]).name == "omarchy":
+            sys.exit(bridge(sys.argv[1:]))
+        launch(sys.argv[1:])
+    except (OSError, ValueError, KeyError) as error:
+        sys.exit(f"Strata Aether: {error}")

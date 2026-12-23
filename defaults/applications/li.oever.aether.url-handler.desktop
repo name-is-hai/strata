@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Aether URL Handler
+Exec=/usr/share/strata/bin/strata-aether --handle-url %u
+Icon=/usr/share/strata/aether/icon.png
+Terminal=false
+NoDisplay=true
+MimeType=x-scheme-handler/aether;
